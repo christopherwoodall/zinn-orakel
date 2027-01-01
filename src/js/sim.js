@@ -1,268 +1,179 @@
-// ZINN-ORAKEL 2000 — the ritual simulation, on rails.
-// Stages: idle -> melting -> molten -> pouring -> settling -> cooling -> done
-// The guest watches; the ritual drives itself. All coords are stage units
-// (see world.js for the stage layout; 450x800 portrait canvas).
+// ZINN-ORAKEL 2000 — the ritual, bobo-kawaii edition.
+// ONE spoon, ONE button, ONE hero drop. Phases:
+//   idle -> melting -> flip -> fall -> form -> freeze -> done
+// The blob is a seeded wobbly circle (the fortune shape) that carries
+// a little face. Everything the world paints reads from here.
 
 export const LAYOUT = {
   stage: { w: 450, h: 800 },
-  spoon: { x: 210, y: 205, rx: 76, rz: 60 },       // bowl center
-  candle: { x: 95, y: 352 },
-  basin: { x: 225, y: 552, r: 148, waterR: 136 },
-  tin: { meltC: 232, startC: 22, freezeC: 55 },
+  spoon: { x: 225, y: 240, rx: 74, rz: 56, pivotY: 130 },  // bowl center / tilt pivot above
+  flame: { x: 225, y: 372 },
+  basin: { x: 225, y: 575, rx: 170, rz: 120 },            // the water bowl
+};
+
+// deterministic seeded rng (mulberry32)
+export function rng(seed) {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// wobbly radius fn from a seed — the blob's personality
+export function blobShape(seed) {
+  const r = rng(seed);
+  const harm = [
+    { k: 2, a: 0.05 + r() * 0.10, p: r() * 7 },
+    { k: 3, a: 0.04 + r() * 0.10, p: r() * 7 },
+    { k: 5, a: 0.03 + r() * 0.08, p: r() * 7 },
+    { k: 7, a: 0.02 + r() * 0.05, p: r() * 7 },
+  ];
+  return (th) => {
+    let f = 1;
+    for (const h of harm) f += h.a * Math.sin(h.k * th + h.p);
+    return f;
+  };
+}
+
+const FACE = {
+  idle: 'calm', melting: 'squint', flip: 'dizzy',
+  fall: 'wow', form: 'wow', freeze: 'happy', done: 'happy',
 };
 
 export class Sim {
   constructor() {
-    this.n = 170;
-    this.r = 10.5;
-    this.p = new Float32Array(this.n * 2);   // x,y stage coords
-    this.v = new Float32Array(this.n * 2);
-    this.temp = new Float32Array(this.n);
-    this.mode = new Uint8Array(this.n);     // 0 resting-in-spoon 1 liquid 2 flight 3 settled 4 frozen
     this.phase = 'idle';
     this.t = 0;
     this.phaseT = 0;
-    this.figure = 'kugel';
-    this.spoonTilt = 0;                     // 0..1 pour tilt
-    this.wave = new Float32Array(36 * 36);  // basin ripples
-    this.waveV = new Float32Array(36 * 36);
+    this.seed = 1;
+    this.shape = blobShape(1);
+    this.temp = 0.4;          // 0 cold .. 1 molten (idle: warm peach, not dead grey)
+    this.spoonTilt = 0;       // 0..1
+    this.wobble = 0;          // melt goo amplitude
+    this.drop = null;         // {x,y,vy} while falling
+    this.blob = { x: LAYOUT.basin.x, y: LAYOUT.basin.y, r: 62, grow: 0 };
     this.onEvent = null;
-    this._pourAcc = 0;
-    this.reset('kugel');
+    this.round = 0;
   }
 
   emit(type, data) { if (this.onEvent) this.onEvent(type, data); }
+  face() { return FACE[this.phase] || 'calm'; }
 
-  reset(figure) {
-    this.figure = figure;
-    this.phase = 'idle';
-    this.t = 0; this.phaseT = 0;
-    this._pourAcc = 0;
-    this.spoonTilt = 0;
-    this.wave.fill(0); this.waveV.fill(0);
-    const { x: cx, y: cy } = LAYOUT.spoon;
-    for (let i = 0; i < this.n; i++) {
-      const a = i * 2.399963, rr = 0.55 * Math.sqrt((i + 0.5) / this.n);
-      this.p[i * 2] = cx + rr * LAYOUT.spoon.rx * Math.cos(a) * 0.9;
-      this.p[i * 2 + 1] = cy + rr * LAYOUT.spoon.rz * Math.sin(a) * 0.9;
-      this.v[i * 2] = 0; this.v[i * 2 + 1] = 0;
-      this.temp[i] = LAYOUT.tin.startC;
-      this.mode[i] = 0;
-    }
-  }
-
-  // ---- the ritual drives itself ----
-  begin() { this.reset(this.figure); this.phase = 'melting'; this.phaseT = 0; this.emit('melt-begin'); }
-
-  maxTemp() { let m = 0; for (let i = 0; i < this.n; i++) m = Math.max(m, this.temp[i]); return m; }
-  meanTemp() { let s = 0; for (let i = 0; i < this.n; i++) s += this.temp[i]; return s / this.n; }
-
-  splashAt(x, y, power) {
-    const N = 36, R = LAYOUT.basin.waterR;
-    const gx = Math.round((x - (LAYOUT.basin.x - R)) / (2 * R) * (N - 1));
-    const gy = Math.round((y - (LAYOUT.basin.y - R)) / (2 * R) * (N - 1));
-    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
-      const ix = gx + dx, iz = gy + dz;
-      if (ix < 1 || iz < 1 || ix >= N - 1 || iz >= N - 1) continue;
-      this.waveV[iz * N + ix] += power * Math.exp(-Math.hypot(dx, dz) * 0.9);
-    }
-  }
-
-  updateWaves(dt) {
-    const N = 36, H = this.wave, V = this.waveV, k = 30 * dt;
-    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
-      const i = y * N + x;
-      V[i] += ((H[i - 1] + H[i + 1] + H[i - N] + H[i + N]) * 0.25 - H[i]) * k;
-      V[i] *= 0.985;
-    }
-    for (let i = 0; i < N * N; i++) H[i] += V[i] * dt;
+  begin() {
+    this.round++;
+    this.seed = ((Math.random() * 1e9) | 0) || 1;
+    this.shape = blobShape(this.seed);
+    this.phase = 'melting'; this.t = 0; this.phaseT = 0;
+    this.temp = 0.4; this.wobble = 0; this.spoonTilt = 0;
+    this.drop = null;
+    this.blob.grow = 0;
+    this.emit('melt-begin');
   }
 
   update(dt) {
     this.t += dt; this.phaseT += dt;
-    const { spoon, basin, tin: T } = LAYOUT;
-    const p = this.p, v = this.v, n = this.n, r = this.r;
-
     switch (this.phase) {
       case 'melting': {
-        // the candle does the work; ~4.2s to 232°C with a nice ease
-        const k = Math.min(1, this.phaseT / 4.2);
-        const target = T.startC + (T.meltC - T.startC) * (1 - Math.pow(1 - k, 2));
-        for (let i = 0; i < n; i++) this.temp[i] = target;
+        const k = Math.min(1, this.phaseT / 3.6);
+        this.temp = 1 - Math.pow(1 - k, 2);
+        this.wobble = this.temp;
+        if (k >= 1) { this.phase = 'flip'; this.phaseT = 0; this.emit('flip'); }
+        break;
+      }
+      case 'flip': {
+        // cute wind-up: tilt back a touch, then over
+        const k = Math.min(1, this.phaseT / 0.9);
+        this.spoonTilt = k < 0.25 ? -k * 0.6 : ((k - 0.25) / 0.75) * 1.25 - 0.15;
         if (k >= 1) {
-          this.phase = 'molten'; this.phaseT = 0;
-          for (let i = 0; i < n; i++) { this.mode[i] = 1; v[i * 2] = (Math.random() - 0.5) * 26; v[i * 2 + 1] = (Math.random() - 0.5) * 26; }
-          this.emit('melted');
+          this.phase = 'fall'; this.phaseT = 0;
+          this.drop = { x: LAYOUT.spoon.x + 66, y: LAYOUT.spoon.y + 30, vy: 60 };
+          this.emit('drop');
         }
         break;
       }
-      case 'molten': {
-        // goopy wobble, then the spoon tips on its own
-        this.spoonTilt = Math.min(1, Math.max(0, (this.phaseT - 1.3) / 0.9));
-        if (this.phaseT > 2.1) { this.phase = 'pouring'; this.phaseT = 0; this.emit('pour-begin'); }
-        break;
-      }
-      case 'pouring': {
-        this.spoonTilt = Math.min(1, this.spoonTilt + dt * 1.4);
-        this._pourAcc += dt * 34;
-        while (this._pourAcc >= 1) {
-          this._pourAcc -= 1;
-          let best = -1, bestD = -1;
-          for (let i = 0; i < n; i++) {
-            if (this.mode[i] !== 1) continue;
-            const d = Math.hypot(p[i * 2] - spoon.x, p[i * 2 + 1] - spoon.y - 26);
-            if (d > bestD) { bestD = d; best = i; }
-          }
-          if (best < 0) break;
-          const i = best;
-          this.mode[i] = 2;
-          // launch from the tilted lip toward the water
-          p[i * 2] = spoon.x + 34 + (Math.random() - 0.5) * 26;
-          p[i * 2 + 1] = spoon.y - 44;
-          v[i * 2] = 34 + (Math.random() - 0.5) * 40;
-          v[i * 2 + 1] = 40 + (Math.random() - 0.5) * 50;
-          this.temp[i] = 250;
+      case 'fall': {
+        this.drop.vy += 950 * dt;
+        this.drop.y += this.drop.vy * dt;
+        this.drop.x += 26 * dt; // gentle drift toward the bowl center
+        if (this.drop.y >= LAYOUT.basin.y - 30) {
+          this.phase = 'form'; this.phaseT = 0;
+          this.blob.x = this.drop.x;
+          this.blob.y = LAYOUT.basin.y - 4;
+          this.blob.grow = 0.35; // starts as a plop
+          this.drop = null;
+          this.emit('plop');
         }
-        let flying = false, liquid = false;
-        for (let i = 0; i < n; i++) { if (this.mode[i] === 2) flying = true; if (this.mode[i] === 1) liquid = true; }
-        if (!flying && !liquid) { this.phase = 'settling'; this.phaseT = 0; }
         break;
       }
-      case 'settling': {
-        // the pool visually settles in about a second; don't fight the jitter
-        if (this.phaseT > 1.8) { this.phase = 'cooling'; this.phaseT = 0; this.emit('cool-begin'); }
+      case 'form': {
+        // the plop settles into its true wobbly shape; the spoon eases back up
+        const k = Math.min(1, this.phaseT / 0.8);
+        this.blob.grow = 0.35 + k * 0.65;
+        this.temp = 1;
+        this.spoonTilt += (0.3 - this.spoonTilt) * Math.min(1, dt * 3.5);
+        if (k >= 1) { this.phase = 'freeze'; this.phaseT = 0; this.emit('freeze-begin'); }
         break;
       }
-      case 'cooling': {
-        let allFrozen = true;
-        for (let i = 0; i < n; i++) {
-          if (this.mode[i] === 4) continue;
-          allFrozen = false;
-          if (this.mode[i] === 3) {
-            this.temp[i] -= (46 + (i % 9) * 9) * dt;
-            if (this.temp[i] < T.freezeC) { this.mode[i] = 4; this.emit('freeze', { i }); }
-          }
-        }
-        if (allFrozen) { this.phase = 'done'; this.emit('done'); }
+      case 'freeze': {
+        const k = Math.min(1, this.phaseT / 2.6);
+        this.temp = 1 - k;
+        if (k >= 1) { this.phase = 'done'; this.emit('done'); }
         break;
       }
     }
-
-    // ---- particle dynamics ----
-    for (let i = 0; i < n; i++) {
-      const m = this.mode[i], ix = i * 2, iy = ix + 1;
-      if (m === 0 || m === 4) {
-        v[ix] *= 0.9; v[iy] *= 0.9;
-        continue;
-      }
-      if (m === 2) {
-        // ballistic flight into the basin
-        v[iy] += 620 * dt;
-        p[ix] += v[ix] * dt; p[iy] += v[iy] * dt;
-        const dx = p[ix] - basin.x, dy = p[iy] - basin.y;
-        if (dx * dx + dy * dy < basin.waterR * basin.waterR && p[iy] > basin.y - 26) {
-          this.mode[i] = 3;
-          this.splashAt(p[ix], p[iy], 3.2 + Math.random() * 2);
-          this.emit('splash', { x: p[ix], y: p[iy], i });
-          v[ix] *= 0.2; v[iy] = 0;
-        }
-        continue;
-      }
-      // liquid (spoon) or settled (basin)
-      p[ix] += v[ix] * dt; p[iy] += v[iy] * dt;
-      const cx = m === 1 ? spoon.x : basin.x;
-      const cy = m === 1 ? spoon.y : basin.y;
-      const rx = m === 1 ? spoon.rx * 0.94 : basin.waterR - r;
-      const ry = m === 1 ? spoon.rz * 0.94 : basin.waterR - r;
-      const dx = (p[ix] - cx) / rx, dy = (p[iy] - cy) / ry;
-      const e = dx * dx + dy * dy;
-      if (e > 1) {
-        const s = 1 / Math.sqrt(e);
-        p[ix] = cx + (p[ix] - cx) * s; p[iy] = cy + (p[iy] - cy) * s;
-        v[ix] *= -0.25; v[iy] *= -0.25;
-      }
-      v[ix] += -(p[ix] - cx) * (m === 1 ? 1.1 : 0.9) * dt + (Math.random() - 0.5) * (m === 1 ? 70 : 10) * dt;
-      v[iy] += -(p[iy] - cy) * (m === 1 ? 1.1 : 0.9) * dt + (Math.random() - 0.5) * (m === 1 ? 70 : 10) * dt;
-      const drag = m === 1 ? 1.1 : 3.4;
-      const damp = Math.max(0, 1 - drag * dt);
-      v[ix] *= damp; v[iy] *= damp;
-    }
-
-    // pairwise separation
-    const rr = (2 * r) ** 2;
-    for (let a = 0; a < n; a++) {
-      if (this.mode[a] === 2 || this.mode[a] === 4 || this.mode[a] === 0) continue;
-      for (let b = a + 1; b < n; b++) {
-        if (this.mode[b] === 2 || this.mode[b] === 4 || this.mode[b] === 0) continue;
-        const ax = a * 2, ay = ax + 1, bx = b * 2, by = bx + 1;
-        let dx = p[bx] - p[ax], dy = p[by] - p[ay];
-        const d2 = dx * dx + dy * dy;
-        if (d2 < rr && d2 > 1e-6) {
-          const d = Math.sqrt(d2), push = (2 * r - d) * 0.42 / d;
-          dx *= push; dy *= push;
-          p[ax] -= dx; p[ay] -= dy; p[bx] += dx; p[by] += dy;
-        }
-      }
-    }
-
-    this.updateWaves(dt);
   }
 
-  flightParticles() {
-    const out = [];
-    for (let i = 0; i < this.n; i++) if (this.mode[i] === 2) out.push({ x: this.p[i * 2], y: this.p[i * 2 + 1] });
-    return out;
+  // where the camera should look (stage coords) + zoom
+  cameraTarget() {
+    switch (this.phase) {
+      case 'fall':
+        return { x: (this.drop ? this.drop.x : LAYOUT.spoon.x) + 10, y: (this.drop ? this.drop.y : LAYOUT.spoon.y) - 40, zoom: 1.3 };
+      case 'form': case 'freeze': case 'done':
+        // frame the WHOLE bowl (blob lands right of center; the bowl must stay in frame)
+        return { x: LAYOUT.basin.x, y: LAYOUT.basin.y - 16, zoom: 1.45 };
+      case 'idle':
+        // title: spoon sits in the top quarter, clear of the text/button stack below
+        return { x: LAYOUT.spoon.x, y: LAYOUT.spoon.y + 150, zoom: 1.35 };
+      default:
+        // melting/flip: spoon in the upper-middle, hint line at the bottom
+        return { x: LAYOUT.spoon.x, y: LAYOUT.spoon.y + 60, zoom: 1.3 };
+    }
   }
 
-  // 28x28 grayscale (0..1) for the oracle: rasterize the settled blob
+  // 28x28 grayscale for the oracle: rasterize the settled blob shape
   silhouette28() {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 56;
     const g = cv.getContext('2d');
     g.fillStyle = '#fff';
-    const { basin, r } = LAYOUT;
-    for (let i = 0; i < this.n; i++) {
-      if (this.mode[i] < 3) continue;
-      const sx = (this.p[i * 2] - (basin.x - basin.waterR)) / (2 * basin.waterR) * 56;
-      const sy = (this.p[i * 2 + 1] - (basin.y - basin.waterR)) / (2 * basin.waterR) * 56;
-      g.beginPath(); g.arc(sx, sy, (r + 3) / (2 * basin.waterR) * 56, 0, 7); g.fill();
+    g.beginPath();
+    for (let i = 0; i <= 64; i++) {
+      const th = (i / 64) * Math.PI * 2;
+      const r = 20 * this.shape(th);
+      const x = 28 + r * Math.cos(th), y = 28 + r * Math.sin(th);
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
     }
+    g.closePath(); g.fill();
     const data = g.getImageData(0, 0, 56, 56).data;
-    let x0 = 56, y0 = 56, x1 = -1, y1 = -1, ink = 0;
-    for (let y = 0; y < 56; y++) for (let x = 0; x < 56; x++) {
-      if (data[(y * 56 + x) * 4] > 100) { ink++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    }
     const out = new Float64Array(784);
-    if (!ink) return { input: out, ink: 0 };
-    const w = x1 - x0 + 1, h = y1 - y0 + 1;
-    const sc = Math.min(24 / w, 24 / h);
-    const tw = Math.max(1, Math.round(w * sc)), th = Math.max(1, Math.round(h * sc));
-    const ox = (28 - tw) >> 1, oy = (28 - th) >> 1;
-    for (let y = 0; y < th; y++) {
-      const vy0 = y0 + Math.floor(y / th * h), vy1 = y0 + Math.ceil((y + 1) / th * h);
-      for (let x = 0; x < tw; x++) {
-        const vx0 = x0 + Math.floor(x / tw * w), vx1 = x0 + Math.ceil((x + 1) / tw * w);
-        let s = 0, c = 0;
-        for (let vy = vy0; vy < vy1; vy++) for (let vx = vx0; vx < vx1; vx++) { s += data[(vy * 56 + vx) * 4]; c++; }
-        out[(oy + y) * 28 + (ox + x)] = c ? s / c / 255 : 0;
-      }
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
+      let s = 0;
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) s += data[((y * 2 + dy) * 56 + (x * 2 + dx)) * 4];
+      out[y * 28 + x] = s / 4 / 255;
     }
-    let inkOut = 0;
-    for (let i = 0; i < 784; i++) if (out[i] > 0.05) inkOut++;
-    return { input: out, ink: inkOut };
+    let ink = 0;
+    for (let i = 0; i < 784; i++) if (out[i] > 0.05) ink++;
+    return { input: out, ink };
   }
 
+  // stage-space bbox of the settled blob (for the scan box overlay)
   blobBounds() {
-    // stage-space bbox of the settled blob (for the scan box overlay)
-    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false;
-    for (let i = 0; i < this.n; i++) {
-      if (this.mode[i] < 3) continue;
-      any = true;
-      x0 = Math.min(x0, this.p[i * 2]); x1 = Math.max(x1, this.p[i * 2]);
-      y0 = Math.min(y0, this.p[i * 2 + 1]); y1 = Math.max(y1, this.p[i * 2 + 1]);
-    }
-    if (!any) return null;
-    const pad = 14;
-    return { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad };
+    const b = this.blob;
+    if (this.phase !== 'form' && this.phase !== 'freeze' && this.phase !== 'done') return null;
+    const pad = 16;
+    return { x0: b.x - b.r * 1.35 - pad, y0: b.y - b.r * 1.35 - pad, x1: b.x + b.r * 1.35 + pad, y1: b.y + b.r * 1.35 + pad };
   }
 }

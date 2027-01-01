@@ -54,17 +54,6 @@ export class UI {
         </div>
       </section>
 
-      <!-- TRAY -->
-      <section id="scr-tray" class="screen">
-        <div class="tray-wrap">
-          <h2 class="fraktur">Choose Your Fate-Tin</h2>
-          <p class="garamond">Who pours tonight?</p>
-          <input id="guest-name" class="name-tag" maxlength="14" placeholder="Name" autocomplete="off" />
-          <div class="tray" id="tray"></div>
-          <p class="hint garamond-it">Tap a figure — the ritual drives itself from there</p>
-        </div>
-      </section>
-
       <!-- HUD: ritual narration -->
       <section id="scr-hud" class="screen">
         <div id="phase-hint" class="garamond-it"></div>
@@ -88,7 +77,7 @@ export class UI {
           <p class="card-murmel" id="card-murmel"></p>
           <div class="plates-row">
             <button class="plate" data-go="again">Pour Again</button>
-            <button class="plate" data-go="next">Next Guest</button>
+            <button class="plate" data-go="ledger">The Ledger</button>
           </div>
         </div>
       </section>

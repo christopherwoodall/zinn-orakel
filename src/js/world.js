@@ -1,20 +1,22 @@
-// ZINN-ORAKEL 2000 — the world, painted. Block folk pop art:
-// flat saturated fills, thick dark outlines, chunky shapes, bold folk
-// ornaments. One 450x800 portrait stage, scaled to any screen.
+// ZINN-ORAKEL 2000 — the world, bobo-kawaii edition.
+// Soft cream paper, one chunky spoon, a tiny flame, a pastel water bowl,
+// and a derpy little tin blob with a face. The camera follows the drop.
+// Everything is flat fills + soft cocoa outlines + gentle easing.
 
-import { LAYOUT } from './sim.js';
+import { LAYOUT, rng } from './sim.js';
 
 const C = {
-  ink: '#140c06',          // the outline that rules everything
-  wood: '#d8a868', woodHi: '#c09050', woodLo: '#b8874a',
-  cream: '#f2e6c8',
-  ember: '#ff7a1a', molten: '#ffd9a0', emberDeep: '#e8420a',
-  brass: '#d8a44a', brassDark: '#9a7333',
-  copper: '#d4782e', copperDark: '#9a4d18',
-  water: '#1e6a70', waterHi: '#3a9aa0', waterLo: '#155057',
-  silver: '#b8bcc4', silverHi: '#dde2ea',
+  ink: '#4a2f1e',            // soft cocoa outline
+  paper: '#f6ead2',
+  dot: '#eadbb8',
+  cream: '#fff6e4',
+  gold: '#f0b95c', goldDark: '#d99a3a',
+  flame: '#ff9a3c', flameCore: '#ffd98f',
+  water: '#8fd8d8', waterDeep: '#6fc4c6', waterFoam: '#d8f4f2',
+  hot: '#ff8c42', hotCore: '#ffd98f', peach: '#ffb37c',
+  silver: '#c9d0da', silverHi: '#eef2f7',
+  blush: '#ff9eb5',
   cyan: '#37f0d4',
-  glow: 'rgba(255,150,50,',
 };
 
 export class World {
@@ -25,11 +27,11 @@ export class World {
     this.t = 0;
     this.oracleGlow = 0;
     this.candleDim = 1;
-    this.splashes = [];   // {x,y,t}
-    this.sparkles = [];   // {x,y,t}
-    this.embers = Array.from({ length: 9 }, (_, i) => ({
-      x: Math.random(), y: Math.random(), s: 0.3 + Math.random() * 0.7, i,
-    }));
+    this.cam = { x: LAYOUT.spoon.x, y: LAYOUT.spoon.y + 30, zoom: 1.12 };
+    // per-round sparkles from the seeded shape rng
+    this.splashes = [];
+    this.blink = 0;
+    this.nextBlink = 2 + Math.random() * 3;
     this.resize();
   }
 
@@ -38,393 +40,373 @@ export class World {
     this.w = window.innerWidth; this.h = window.innerHeight;
     this.canvas.width = this.w * dpr; this.canvas.height = this.h * dpr;
     this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.scale = Math.min(this.w / LAYOUT.stage.w, this.h / LAYOUT.stage.h);
-    this.ox = (this.w - LAYOUT.stage.w * this.scale) / 2;
-    this.oy = (this.h - LAYOUT.stage.h * this.scale) / 2;
+    this.baseScale = Math.min(this.w / LAYOUT.stage.w, this.h / LAYOUT.stage.h);
   }
-
-  S(x, y) { return [this.ox + x * this.scale, this.oy + y * this.scale]; }
-  L(v) { return v * this.scale; }
 
   setOracleGlow(v) { this.oracleGlow = v; }
   setCandleDim(v) { this.candleDim = v; }
-  onSplash(x, y) { this.splashes.push({ x, y, t: 0 }); if (this.splashes.length > 14) this.splashes.shift(); }
-  onFreeze(i) { this.sparkles.push({ x: this.sim.p[i * 2], y: this.sim.p[i * 2 + 1], t: 0 }); if (this.sparkles.length > 40) this.sparkles.shift(); }
+  onPlop(x, y) { this.splashes.push({ x, y, t: 0 }); }
 
-  // stage-space point under the tilted spoon frame
-  spoonXform(x, y) {
-    const tilt = this.sim.spoonTilt;
-    if (tilt <= 0.001) return [x, y];
-    const { x: px, y: py } = LAYOUT.spoon;
-    const pivotX = px - 150, pivotY = py + 90;
-    const a = tilt * 0.95; // radians (~54° max)
-    const c = Math.cos(a), s = Math.sin(a);
-    const dx = x - pivotX, dy = y - pivotY;
-    return [pivotX + dx * c - dy * s, pivotY + dx * s + dy * c];
+  // stage -> screen (through the camera)
+  P(x, y) {
+    const s = this.baseScale * this.cam.zoom;
+    return [
+      (this.w / 2) + (x - this.cam.x) * s,
+      (this.h / 2) + (y - this.cam.y) * s,
+    ];
   }
+  L(v) { return v * this.baseScale * this.cam.zoom; }
 
   update(dt) {
     this.t += dt;
     const sim = this.sim;
-    const g = this.g;
+    // camera: smooth chase of the target with a soft ease
+    const tgt = sim.cameraTarget();
+    const k = Math.min(1, dt * 3.2);
+    this.cam.x += (tgt.x - this.cam.x) * k;
+    this.cam.y += (tgt.y - this.cam.y) * k;
+    this.cam.zoom += (tgt.zoom - this.cam.zoom) * Math.min(1, dt * 2.6);
+    // blink timer
+    this.nextBlink -= dt;
+    if (this.nextBlink <= 0) { this.blink = 0.16; this.nextBlink = 2 + Math.random() * 3.4; }
+    if (this.blink > 0) this.blink -= dt;
     for (const s of this.splashes) s.t += dt;
     this.splashes = this.splashes.filter((s) => s.t < 0.9);
-    for (const s of this.sparkles) s.t += dt;
-    this.sparkles = this.sparkles.filter((s) => s.t < 0.8);
 
-    g.clearRect(0, 0, this.w, this.h);
-
-    this.paintBackdrop();
-    this.paintCandle();
-    this.paintBasin();
+    const g = this.g;
+    g.fillStyle = C.paper;
+    g.fillRect(0, 0, this.w, this.h);
+    this.paintDots();
+    this.paintBowl();
+    this.paintFlame();
     this.paintSpoon();
     this.paintTin();
-    this.paintFlight();
-    this.paintEmbers();
-    this.paintOracleGlow();
-    this.paintFrame();
+    this.paintSplash();
+    this.paintSparkles();
   }
 
-  // ---------- backdrop: blocky wood ----------
-  paintBackdrop() {
+  // subtle kawaii paper dots
+  paintDots() {
     const g = this.g;
-    g.fillStyle = C.wood;
-    g.fillRect(0, 0, this.w, this.h);
-    // big flat plank blocks with bold seams
-    // plank seams: darker lines on light wood
-    const plank = this.L(150);
-    g.strokeStyle = '#6a4520'; g.lineWidth = this.L(5);
-    for (let x = this.ox % plank - plank; x < this.w + plank; x += plank) {
-      const wobble = Math.sin(x * 0.01 + this.t * 0.15) * this.L(10);
-      g.beginPath();
-      g.moveTo(x + wobble, 0);
-      g.lineTo(x - wobble, this.h);
-      g.globalAlpha = 0.5;
-      g.stroke();
-      g.globalAlpha = 1;
-      // flat grain dots
-      g.fillStyle = C.woodLo;
-      g.globalAlpha = 0.55;
-      for (let i = 0; i < 5; i++) {
-        const yy = ((i * 173 + x * 7) % this.h) | 0;
-        g.fillRect(x + wobble + this.L(20), yy, this.L(26), this.L(4));
-      }
-      g.globalAlpha = 1;
-    }
-    // folk diamonds along the top and bottom
-    g.fillStyle = '#8a5a22';
-    g.globalAlpha = 1;
-    for (let x = this.L(20); x < this.w; x += this.L(64)) {
-      for (const [cy, s] of [[this.L(26), this.L(9)], [this.h - this.L(26), this.L(9)]]) {
-        g.beginPath();
-        g.moveTo(x, cy - s); g.lineTo(x + s, cy); g.lineTo(x, cy + s); g.lineTo(x - s, cy);
-        g.closePath(); g.fill();
+    g.fillStyle = C.dot;
+    const step = this.L(46);
+    const [ox, oy] = this.P(0, 0);
+    g.globalAlpha = 0.5;
+    for (let x = ox % step - step; x < this.w + step; x += step) {
+      for (let y = oy % step - step; y < this.h + step; y += step) {
+        g.beginPath(); g.arc(x + step * 0.5, y + step * 0.5, this.L(2.2), 0, 7); g.fill();
       }
     }
     g.globalAlpha = 1;
   }
 
-  // ---------- candle ----------
-  paintCandle() {
+  paintBowl() {
     const g = this.g;
-    const { x, y } = LAYOUT.candle;
-    const dim = this.candleDim;
-    const flick = 1 + 0.06 * Math.sin(this.t * 9.3) + 0.04 * Math.sin(this.t * 23.7);
-    // flat glow disc
-    const [gx, gy] = this.S(x, y);
-    g.fillStyle = `${C.glow}${0.22 * dim * flick})`;
-    g.beginPath(); g.arc(gx, gy, this.L(155), 0, 7); g.fill();
-    // wax block
-    const [wx, wy] = this.S(x, y);
-    const ww = this.L(74), wh = this.L(150);
-    g.fillStyle = C.cream;
-    g.strokeStyle = C.ink; g.lineWidth = this.L(6);
-    this.round(wx - ww / 2, wy - wh, ww, wh, this.L(10));
-    g.fill(); g.stroke();
-    // a drip block
-    g.fillStyle = C.cream;
-    this.round(wx - ww / 2 + this.L(6), wy - wh + this.L(8), this.L(14), this.L(34), this.L(7));
-    g.fill(); g.stroke();
-    // wick
-    g.strokeStyle = C.ink; g.lineWidth = this.L(5);
-    g.beginPath(); g.moveTo(wx, wy - wh); g.lineTo(wx, wy - wh - this.L(12)); g.stroke();
-    // flame: bold two-tone teardrop
-    const fh = this.L(84) * flick, fw = this.L(38) * flick;
-    const fy = wy - wh - fh;
-    g.fillStyle = C.ember;
-    g.strokeStyle = C.ink; g.lineWidth = this.L(5);
-    g.beginPath();
-    g.moveTo(wx, fy - fh * 0.35);
-    g.bezierCurveTo(wx + fw, fy + fh * 0.1, wx + fw * 0.55, fy + fh * 0.75, wx, fy + fh * 0.8);
-    g.bezierCurveTo(wx - fw * 0.55, fy + fh * 0.75, wx - fw, fy + fh * 0.1, wx, fy - fh * 0.35);
-    g.closePath(); g.globalAlpha = 0.35 + 0.65 * dim; g.fill(); g.stroke(); g.globalAlpha = 1;
-    g.fillStyle = C.molten;
-    g.beginPath();
-    g.moveTo(wx, fy - fh * 0.05);
-    g.bezierCurveTo(wx + fw * 0.4, fy + fh * 0.25, wx + fw * 0.22, fy + fh * 0.6, wx, fy + fh * 0.62);
-    g.bezierCurveTo(wx - fw * 0.22, fy + fh * 0.6, wx - fw * 0.4, fy + fh * 0.25, wx, fy - fh * 0.05);
-    g.closePath(); g.fill();
-  }
-
-  // ---------- basin ----------
-  paintBasin() {
-    const g = this.g;
-    const { x, y, r, waterR } = LAYOUT.basin;
-    const [cx, cy] = this.S(x, y);
-    const R = this.L(r);
-    // drop shadow block
-    g.fillStyle = C.ink; g.globalAlpha = 0.35;
-    g.beginPath(); g.ellipse(cx, cy + this.L(14), R * 1.02, R * 0.96, 0, 0, 7); g.fill();
+    const { x, y, rx, rz } = LAYOUT.basin;
+    const [cx, cy] = this.P(x, y);
+    const RX = this.L(rx), RZ = this.L(rz);
+    // soft shadow
+    g.fillStyle = C.dot;
+    g.globalAlpha = 0.8;
+    g.beginPath(); g.ellipse(cx, cy + this.L(16), RX * 0.96, RZ * 0.9, 0, 0, 7); g.fill();
     g.globalAlpha = 1;
-    // copper ring: flat two-tone
-    g.fillStyle = C.copper;
-    g.strokeStyle = C.ink; g.lineWidth = this.L(7);
-    g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.stroke();
-    // rivet dots around the rim
-    g.fillStyle = C.copperDark;
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + 0.13;
-      g.beginPath();
-      g.arc(cx + Math.cos(a) * R * 0.9, cy + Math.sin(a) * R * 0.9, this.L(9), 0, 7);
-      g.fill();
-    }
-    // water: flat teal with bold inner ring
+    // bowl body (half-round, kawaii teacup)
+    g.fillStyle = C.cream;
+    g.strokeStyle = C.ink; g.lineWidth = this.L(6); g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(cx - RX, cy);
+    g.bezierCurveTo(cx - RX, cy + RZ * 1.25, cx + RX, cy + RZ * 1.25, cx + RX, cy);
+    g.closePath();
+    g.fill(); g.stroke();
+    // water
     g.fillStyle = C.water;
-    g.beginPath(); g.arc(cx, cy, this.L(waterR), 0, 7); g.fill();
+    g.beginPath(); g.ellipse(cx, cy, RX * 0.94, RZ * 0.5, 0, 0, 7); g.fill();
     g.strokeStyle = C.ink; g.lineWidth = this.L(5);
-    g.beginPath(); g.arc(cx, cy, this.L(waterR), 0, 7); g.stroke();
-    // ripple arcs from the wave grid (stylized bold arcs)
-    const N = 36;
-    g.strokeStyle = C.waterHi;
-    g.lineWidth = this.L(4);
-    for (let iz = 2; iz < N - 2; iz += 2) for (let ix = 2; ix < N - 2; ix += 2) {
-      const v = this.sim.wave[iz * N + ix];
-      if (Math.abs(v) < 0.22) continue;
-      const wx = LAYOUT.basin.x - waterR + (ix / (N - 1)) * 2 * waterR;
-      const wy = LAYOUT.basin.y - waterR + (iz / (N - 1)) * 2 * waterR;
-      const [sx, sy] = this.S(wx, wy);
-      if (Math.hypot(sx - cx, sy - cy) > this.L(waterR) - this.L(12)) continue;
-      g.globalAlpha = Math.min(0.8, Math.abs(v) * 1.6);
-      g.beginPath();
-      g.arc(sx, sy, this.L(9 + Math.abs(v) * 10), 0.4, 2.6);
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-    // idle water: gentle bold arcs + bubbles so the teal reads as water, not a disk
-    g.strokeStyle = C.waterHi;
-    g.lineWidth = this.L(5);
-    g.globalAlpha = 0.85;
+    g.stroke();
+    // foam arcs
+    g.strokeStyle = C.waterFoam; g.lineWidth = this.L(5); g.lineCap = 'round';
     for (let i = 0; i < 3; i++) {
-      const wob = Math.sin(this.t * 1.1 + i * 2.1) * this.L(6);
+      const wob = Math.sin(this.t * 1.2 + i * 2.2) * this.L(4);
       g.beginPath();
-      g.arc(cx, cy, this.L(38 + i * 34) + wob, 0.3 + i, 2.8 + i * 0.2);
+      g.arc(cx - this.L(30) + i * this.L(30), cy + wob, this.L(14), 0.3, 2.5);
       g.stroke();
     }
-    g.fillStyle = C.waterHi;
-    for (let i = 0; i < 4; i++) {
-      const bx2 = cx + Math.cos(this.t * 0.7 + i * 1.9) * this.L(70);
-      const by2 = cy + Math.sin(this.t * 0.5 + i * 2.6) * this.L(52);
-      g.globalAlpha = 0.6 + 0.3 * Math.sin(this.t * 2 + i);
-      g.beginPath(); g.arc(bx2, by2, this.L(5), 0, 7); g.fill();
-    }
-    g.globalAlpha = 1;
-    // splash flashes
-    for (const s of this.splashes) {
-      const [sx, sy] = this.S(s.x, s.y);
-      const k = s.t / 0.9;
-      g.strokeStyle = C.cream;
-      g.globalAlpha = 1 - k;
-      g.lineWidth = this.L(5);
+    // little feet
+    g.fillStyle = C.cream; g.strokeStyle = C.ink; g.lineWidth = this.L(5);
+    for (const dx of [-RX * 0.5, RX * 0.5]) {
       g.beginPath();
-      g.arc(sx, sy, this.L(10 + k * 42), -2.6, -0.5);
-      g.stroke();
-      g.beginPath();
-      g.arc(sx, sy, this.L(10 + k * 42), 0.5, 2.6);
-      g.stroke();
-      g.globalAlpha = 1;
+      g.ellipse(cx + dx, cy + RZ * 1.22, this.L(16), this.L(9), 0, 0, 7);
+      g.fill(); g.stroke();
     }
   }
 
-  // ---------- spoon ----------
+  paintFlame() {
+    const g = this.g;
+    const { x, y } = LAYOUT.flame;
+    const [fx, fy] = this.P(x, y);
+    // only while there is tin on the spoon
+    if (this.sim.phase === 'idle' || this.sim.phase === 'melting' || this.sim.phase === 'flip') {
+      const grow = this.sim.phase === 'melting' ? 0.7 + this.sim.temp * 0.5 : 0.7;
+      const flick = 1 + 0.07 * Math.sin(this.t * 9.1) + 0.05 * Math.sin(this.t * 21.7);
+      const fw = this.L(26) * grow * flick, fh = this.L(52) * grow * flick;
+      g.fillStyle = C.flame;
+      g.strokeStyle = C.ink; g.lineWidth = this.L(4.5);
+      g.beginPath();
+      g.moveTo(fx, fy - fh);
+      g.bezierCurveTo(fx + fw, fy - fh * 0.2, fx + fw * 0.5, fy + fh * 0.16, fx, fy + fh * 0.2);
+      g.bezierCurveTo(fx - fw * 0.5, fy + fh * 0.16, fx - fw, fy - fh * 0.2, fx, fy - fh);
+      g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = C.flameCore;
+      g.beginPath();
+      g.moveTo(fx, fy - fh * 0.28);
+      g.bezierCurveTo(fx + fw * 0.36, fy, fx + fw * 0.18, fy + fh * 0.1, fx, fy + fh * 0.12);
+      g.bezierCurveTo(fx - fw * 0.18, fy + fh * 0.1, fx - fw * 0.36, fy, fx, fy - fh * 0.28);
+      g.closePath(); g.fill();
+    }
+  }
+
   paintSpoon() {
     const g = this.g;
-    const { x, y, rx, rz } = LAYOUT.spoon;
-    const tilt = this.sim.spoonTilt;
-    const [bx, by] = this.S(...this.spoonXform(x, y));
-    const handleEnd = this.spoonXform(x - 150, y + 90);
-    const [hx, hy] = this.S(...handleEnd);
-    // handle: thick line
-    g.strokeStyle = C.brass;
-    g.lineCap = 'round';
-    g.lineWidth = this.L(30);
-    g.beginPath(); g.moveTo(bx, by); g.lineTo(hx, hy); g.stroke();
-    g.strokeStyle = C.ink;
-    g.lineWidth = this.L(6);
-    g.beginPath(); g.moveTo(bx, by); g.lineTo(hx, hy); g.stroke();
-    // bowl: flat ellipse with thick outline + inner shade
-    const RX = this.L(rx), RZ = this.L(rz);
-    g.fillStyle = C.brass;
-    g.strokeStyle = C.ink; g.lineWidth = this.L(7);
-    g.beginPath(); g.ellipse(bx, by, RX, RZ, tilt * -0.95, 0, 7); g.fill(); g.stroke();
-    g.strokeStyle = C.brass;
-    g.lineWidth = this.L(6);
-    g.beginPath(); g.ellipse(bx, by - this.L(4), RX * 0.82, RZ * 0.72, tilt * -0.95, 0, 7); g.stroke();
-    // bright rim ring so the bowl reads around the blob
-    g.strokeStyle = '#ffd88a';
-    g.lineWidth = this.L(5);
-    g.beginPath(); g.ellipse(bx, by, RX * 0.94, RZ * 0.94, tilt * -0.95, 0, 7); g.stroke();
+    const { x, y, rx, rz, pivotY } = LAYOUT.spoon;
+    const tilt = this.sim.spoonTilt * 0.95; // radians
+    // spoon rotates around a pivot above the bowl
+    const [px, py] = this.P(x, y - (y - pivotY));
+    const [bx, by] = this.P(x, y);
+    g.save();
+    g.translate(px, py);
+    g.rotate(tilt);
+    // draw in pivot-local space: bowl center is (bx-px, by-py)
+    const LX = bx - px, LY = by - py;
+    // handle (up-right from bowl)
+    g.strokeStyle = C.gold; g.lineCap = 'round';
+    g.lineWidth = this.L(22);
+    g.beginPath(); g.moveTo(LX, LY); g.lineTo(LX + this.L(120), LY - this.L(30)); g.stroke();
+    g.strokeStyle = C.ink; g.lineWidth = this.L(4.5);
+    g.beginPath(); g.moveTo(LX, LY); g.lineTo(LX + this.L(120), LY - this.L(30)); g.stroke();
+    // bowl: chunky ellipse
+    g.fillStyle = C.gold;
+    g.strokeStyle = C.ink; g.lineWidth = this.L(6);
+    g.beginPath(); g.ellipse(LX, LY, this.L(rx), this.L(rz), 0, 0, 7);
+    g.fill(); g.stroke();
+    // inner sheen ring
+    g.strokeStyle = C.cream; g.lineWidth = this.L(5);
+    g.beginPath(); g.ellipse(LX, LY - this.L(4), this.L(rx * 0.8), this.L(rz * 0.72), 0, 0, 7);
+    g.stroke();
+    g.restore();
   }
 
-  // ---------- tin: flat circles, bold union outline ----------
+  // the blob: on the spoon (gooey melt), falling (drop), or settled (wobbly shape)
   paintTin() {
     const g = this.g;
     const sim = this.sim;
-    const r = sim.r;
-    const drawCirc = (x, y, rad, color) => {
-      g.fillStyle = color;
-      g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+    const wob = sim.wobble;
+    const time = sim.t;
+    const soft = Math.sin(time * 6) * 0.06 + Math.sin(time * 9.1) * 0.04; // goo
+
+    const blobPath = (cx, cy, R, squishY = 1, shape = null) => {
+      g.beginPath();
+      for (let i = 0; i <= 72; i++) {
+        const th = (i / 72) * Math.PI * 2;
+        let r = R;
+        if (shape) r *= shape(th);
+        else r *= 1 + wob * soft * Math.sin(3 * th + time * 2) + wob * 0.05 * Math.sin(5 * th);
+        const x = cx + r * Math.cos(th);
+        const y = cy + r * Math.sin(th) * squishY;
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.closePath();
     };
-    const groups = { spoon: [], flightless: [] };
-    // collect spoon-local + basin particles in stage space
-    const pts = [];
-    for (let i = 0; i < sim.n; i++) {
-      const m = sim.mode[i];
-      if (m === 2) continue;
-      let x = sim.p[i * 2], y = sim.p[i * 2 + 1];
-      if (m === 0 || m === 1) [x, y] = this.spoonXform(x, y);
-      const t = Math.max(0, Math.min(1, (sim.temp[i] - 22) / (232 - 22)));
-      pts.push({ x, y, t, m });
+
+    const fillFor = () => (sim.temp > 0.6 ? C.hot : (sim.temp > 0.3 ? C.peach : C.silver));
+    const hiFor = () => (sim.temp > 0.3 ? C.hotCore : C.silverHi);
+
+    if (sim.phase === 'idle' || sim.phase === 'melting' || sim.phase === 'flip') {
+      // sitting in the spoon bowl, follows the tilt
+      const { x, y, pivotY } = LAYOUT.spoon;
+      const tilt = sim.spoonTilt * 0.95;
+      const [px, py] = this.P(x, y - (y - pivotY));
+      const [bx, by] = this.P(x, y);
+      g.save();
+      g.translate(px, py); g.rotate(tilt);
+      const LX = bx - px, LY = by - py;
+      const R = this.L(34 + wob * 6);
+      g.fillStyle = C.ink;
+      blobPath(LX, LY - this.L(2), R + this.L(6), 0.94, sim.phase === 'flip' ? sim.shape : null);
+      g.fill();
+      g.fillStyle = fillFor();
+      blobPath(LX, LY - this.L(2), R, 0.94, sim.phase === 'flip' ? sim.shape : null);
+      g.fill();
+      g.fillStyle = hiFor();
+      g.beginPath(); g.arc(LX - this.L(10), LY - this.L(14), this.L(9), 0, 7); g.fill();
+      this.paintFace(LX, LY - this.L(4), R);
+      g.restore();
+    } else if (sim.phase === 'fall' && sim.drop) {
+      // the hero drop, teardrop with a face
+      const [dx, dy] = this.P(sim.drop.x, sim.drop.y);
+      const R = this.L(30);
+      const stretch = 1 + Math.min(0.5, sim.drop.vy / 1400);
+      g.fillStyle = C.ink;
+      g.beginPath();
+      g.ellipse(dx, dy, R + this.L(5), R * stretch + this.L(5), 0, 0, 7);
+      g.fill();
+      g.fillStyle = C.hot;
+      g.beginPath();
+      g.ellipse(dx, dy, R, R * stretch, 0, 0, 7);
+      g.fill();
+      // tail
+      g.beginPath();
+      g.moveTo(dx, dy - R * stretch - this.L(12));
+      g.lineTo(dx - this.L(8), dy - R * stretch + this.L(6));
+      g.lineTo(dx + this.L(8), dy - R * stretch + this.L(6));
+      g.closePath();
+      g.fill();
+      g.fillStyle = C.hotCore;
+      g.beginPath(); g.arc(dx - this.L(8), dy - this.L(8), this.L(8), 0, 7); g.fill();
+      this.paintFace(dx, dy, R);
+    } else if (sim.phase === 'form' || sim.phase === 'freeze' || sim.phase === 'done') {
+      const b = sim.blob;
+      const [cx, cy] = this.P(b.x, b.y);
+      const R = this.L(b.r * b.grow);
+      const settle = sim.phase === 'form' ? Math.sin(sim.phaseT * 18) * Math.exp(-sim.phaseT * 5) * 0.25 : 0; // plop boing
+      g.fillStyle = C.ink;
+      blobPath(cx, cy + this.L(settle * 20), R + this.L(6), 0.9, sim.shape);
+      g.fill();
+      g.fillStyle = fillFor();
+      blobPath(cx, cy + this.L(settle * 20), R, 0.9, sim.shape);
+      g.fill();
+      g.fillStyle = hiFor();
+      g.beginPath(); g.arc(cx - R * 0.3, cy - R * 0.34 + this.L(settle * 20), R * 0.24, 0, 7); g.fill();
+      this.paintFace(cx, cy - this.L(4) + this.L(settle * 20), R * 0.62);
+      // kawaii waterline: foam arc in front of the blob where it meets the water
+      g.strokeStyle = C.waterFoam; g.lineWidth = this.L(6); g.globalAlpha = 0.95;
+      g.beginPath(); g.ellipse(cx, cy + R * 0.42 + this.L(settle * 20), R * 0.92, R * 0.22, 0, 0.12, Math.PI - 0.12); g.stroke();
+      g.globalAlpha = 1;
     }
-    if (!pts.length) return;
-    // draw radius: liquid/settled overlap into ONE solid mass; solid figure stays crisp
-    const drawR = (m) => (m <= 1 ? r * 1.05 : r * 1.42);
-    // outline pass (chunky union silhouette)
-    g.fillStyle = C.ink;
-    for (const q of pts) {
-      const [sx, sy] = this.S(q.x, q.y);
-      g.beginPath(); g.arc(sx, sy, this.L(drawR(q.m) + 5), 0, 7); g.fill();
-    }
-    // fill pass: flat pop fill by temperature
-    let cxs = 0, cys = 0, cn = 0, hotSum = 0;
-    for (const q of pts) {
-      const [sx, sy] = this.S(q.x, q.y);
-      const fill = q.t > 0.42 ? C.ember : (q.t > 0.16 ? C.emberDeep : C.silver);
-      drawCirc(sx, sy, this.L(drawR(q.m)), fill);
-      if (q.m >= 3) { cxs += sx; cys += sy; cn++; hotSum += q.t; }
-    }
-    // ONE chunky pop facet: molten core on the hot spoon blob
-    if (cn >= 0) {
-      let sx2 = 0, sy2 = 0, sn = 0, st2 = 0;
-      for (const q of pts) { if (q.m <= 1) { sx2 += q.x; sy2 += q.y; sn++; st2 = Math.max(st2, q.t); } }
-      if (sn > 0) {
-        const [fx, fy] = this.S(sx2 / sn - 20, sy2 / sn - 20);
-        g.fillStyle = st2 > 0.16 ? C.molten : C.silverHi;
-        g.beginPath(); g.arc(fx, fy, this.L(26), 0, 7); g.fill();
+  }
+
+  // the little derpy face — k = blob radius / 30 stage units
+  paintFace(cx, cy, R) {
+    const g = this.g;
+    const f = this.sim.face();
+    const k = R / this.L(30);
+    const E = (v) => v * k;                       // eye-distance unit
+    const ex = this.L(11) * k;
+    const lw = Math.max(2, this.L(3.2) * k);
+    g.strokeStyle = C.ink; g.fillStyle = C.ink; g.lineWidth = lw; g.lineCap = 'round';
+    const eyeLine = (dx) => {                      // happy ^ ^
+      g.beginPath();
+      g.arc(cx + dx * k, cy + this.L(1) * k, this.L(4.4) * k, Math.PI * 1.15, Math.PI * 1.85);
+      g.stroke();
+    };
+    const eyeDot = (dx) => { g.beginPath(); g.arc(cx + dx * k, cy, this.L(3.4) * k, 0, 7); g.fill(); };
+    const eyeSq = (dx) => {                        // squint > <
+      const r = this.L(4) * k;
+      g.beginPath();
+      g.moveTo(cx + dx * k - r, cy - r * 0.55); g.lineTo(cx + dx * k + r, cy); g.lineTo(cx + dx * k - r, cy + r * 0.55);
+      g.stroke();
+    };
+    const eyeX = (dx) => {                         // dizzy x_x
+      const r = this.L(3.6) * k;
+      g.beginPath();
+      g.moveTo(cx + dx * k - r, cy - r); g.lineTo(cx + dx * k + r, cy + r);
+      g.moveTo(cx + dx * k + r, cy - r); g.lineTo(cx + dx * k - r, cy + r);
+      g.stroke();
+    };
+    const mouthY = cy + this.L(8.5) * k;
+    const mR = this.L(4.2) * k;
+    const mouth = () => {
+      if (f === 'wow') { g.beginPath(); g.arc(cx, mouthY, this.L(3.2) * k, 0, 7); g.fill(); }
+      else if (f === 'happy') {                    // little :3
+        g.beginPath();
+        g.moveTo(cx - mR, mouthY - this.L(1) * k);
+        g.quadraticCurveTo(cx - mR * 0.4, mouthY + this.L(3) * k, cx, mouthY - this.L(1) * k);
+        g.quadraticCurveTo(cx + mR * 0.4, mouthY + this.L(3) * k, cx + mR, mouthY - this.L(1) * k);
+        g.stroke();
+      } else if (f === 'dizzy') {                  // wavy
+        g.beginPath();
+        g.moveTo(cx - mR, mouthY);
+        g.quadraticCurveTo(cx - mR * 0.3, mouthY - this.L(2.6) * k, cx, mouthY);
+        g.quadraticCurveTo(cx + mR * 0.3, mouthY + this.L(2.6) * k, cx + mR, mouthY);
+        g.stroke();
+      } else {                                     // calm smile
+        g.beginPath();
+        g.arc(cx, mouthY - mR * 0.3, mR, 0.35, Math.PI - 0.35);
+        g.stroke();
+      }
+    };
+    const blush = (dx) => {
+      g.fillStyle = C.blush; g.globalAlpha = 0.75;
+      g.beginPath(); g.ellipse(cx + dx * k, cy + this.L(6.5) * k, this.L(5.4) * k, this.L(3.2) * k, 0, 0, 7); g.fill();
+      g.globalAlpha = 1; g.fillStyle = C.ink;
+    };
+
+    if (this.blink > 0) {
+      for (const dx of [-ex, ex]) {
+        g.beginPath(); g.moveTo(cx + dx - this.L(3.4) * k, cy); g.lineTo(cx + dx + this.L(3.4) * k, cy); g.stroke();
+      }
+    } else if (f === 'happy') { eyeLine(-this.L(11)); eyeLine(this.L(11)); }
+    else if (f === 'squint') { eyeSq(-this.L(11)); eyeSq(this.L(11)); }
+    else if (f === 'dizzy') { eyeX(-this.L(11)); eyeX(this.L(11)); }
+    else { eyeDot(-this.L(11)); eyeDot(this.L(11)); }
+    mouth();
+    blush(-this.L(19));
+    blush(this.L(19));
+  }
+
+  paintSplash() {
+    const g = this.g;
+    for (const s of this.splashes) {
+      const [cx, cy] = this.P(s.x, s.y);
+      const k = s.t / 0.9;
+      g.strokeStyle = C.waterFoam;
+      g.lineWidth = this.L(6) * (1 - k);
+      g.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.4;
+        const r0 = this.L(26) + k * this.L(30);
+        const r1 = r0 + this.L(16) * (1 - k);
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0 * 0.7);
+        g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1 * 0.7);
+        g.stroke();
       }
     }
-    // ...and one on the settled basin blob
-    if (cn > 0) {
-      const cx = cxs / cn, cy = cys / cn;
-      const cold = hotSum / cn < 0.16;
-      g.fillStyle = cold ? C.silverHi : C.molten;
-      g.beginPath();
-      g.arc(cx - this.L(26), cy - this.L(26), this.L(34), 0, 7);
-      g.fill();
+  }
+
+  paintSparkles() {
+    const g = this.g;
+    const sim = this.sim;
+    const r = rng(sim.seed + 7);
+    const spots = [];
+    if (sim.phase === 'idle' || sim.phase === 'melting') {
+      spots.push([LAYOUT.flame.x - 40, LAYOUT.flame.y - 60], [LAYOUT.flame.x + 46, LAYOUT.flame.y - 40], [LAYOUT.spoon.x - 60, LAYOUT.spoon.y - 40]);
     }
-    // freeze sparkles: little folk stars
-    for (const s of this.sparkles) {
-      const [sx, sy] = this.S(s.x, s.y);
-      const k = s.t / 0.8;
-      g.strokeStyle = C.silverHi;
-      g.globalAlpha = 1 - k;
-      g.lineWidth = this.L(3);
-      const R = this.L(9 + k * 8);
+    if (sim.phase === 'freeze' || sim.phase === 'done') {
+      spots.push([sim.blob.x - 80, sim.blob.y - 50], [sim.blob.x + 80, sim.blob.y - 66], [sim.blob.x + 10, sim.blob.y - 90]);
+    }
+    for (let i = 0; i < spots.length; i++) {
+      const [sx, sy] = this.P(spots[i][0], spots[i][1]);
+      const tw = 0.55 + 0.45 * Math.sin(this.t * 2.6 + i * 2.1);
+      const R = this.L(7) * tw;
+      g.strokeStyle = sim.phase === 'freeze' || sim.phase === 'done' ? C.silverHi : C.flameCore;
+      g.lineWidth = this.L(3.4); g.lineCap = 'round';
+      g.globalAlpha = 0.9;
       g.beginPath();
       g.moveTo(sx - R, sy); g.lineTo(sx + R, sy);
       g.moveTo(sx, sy - R); g.lineTo(sx, sy + R);
-      g.moveTo(sx - R * 0.6, sy - R * 0.6); g.lineTo(sx + R * 0.6, sy + R * 0.6);
-      g.moveTo(sx - R * 0.6, sy + R * 0.6); g.lineTo(sx + R * 0.6, sy - R * 0.6);
+      g.moveTo(sx - R * 0.5, sy - R * 0.5); g.lineTo(sx + R * 0.5, sy + R * 0.5);
+      g.moveTo(sx - R * 0.5, sy + R * 0.5); g.lineTo(sx + R * 0.5, sy - R * 0.5);
       g.stroke();
       g.globalAlpha = 1;
     }
   }
 
-  // ---------- the pour stream ----------
-  paintFlight() {
-    // the pour reads as one fat molten stream, not outlined pellets
-    const g = this.g;
-    const R = this.sim.r * 1.3;
-    for (const f of this.sim.flightParticles()) {
-      const [sx, sy] = this.S(f.x, f.y);
-      g.fillStyle = C.ember;
-      g.beginPath(); g.arc(sx, sy, this.L(R), 0, 7); g.fill();
-      if (Math.random() < 0.3) {
-        g.fillStyle = C.molten;
-        g.beginPath(); g.arc(sx - this.L(3), sy - this.L(3), this.L(R * 0.4), 0, 7); g.fill();
-      }
-    }
-  }
-
-  paintEmbers() {
-    const g = this.g;
-    const heat = { idle: 0.25, melting: 1, molten: 0.8 }[this.sim.phase] ?? 0.15;
-    const [cx, cy] = this.S(LAYOUT.candle.x, LAYOUT.candle.y - 120);
-    for (const e of this.embers) {
-      e.y -= (0.1 + e.s * 0.16) * heat * 0.016;
-      if (e.y < -0.1) { e.y = 1.05; e.x = Math.random(); }
-      const x = cx + (e.x - 0.5) * this.L(150);
-      const y = cy + e.y * this.L(150);
-      const s = this.L(4 + e.s * 4);
-      g.fillStyle = e.s > 0.6 ? C.molten : C.ember;
-      g.globalAlpha = 0.9 * (1 - e.y * 0.6);
-      g.beginPath();
-      g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y);
-      g.closePath(); g.fill();
-    }
-    g.globalAlpha = 1;
-  }
-
-  paintOracleGlow() {
-    if (this.oracleGlow <= 0.01) return;
-    const g = this.g;
-    const [cx, cy] = this.S(LAYOUT.basin.x, LAYOUT.basin.y);
-    g.fillStyle = C.cyan;
-    g.globalAlpha = 0.13 * this.oracleGlow;
-    g.beginPath(); g.arc(cx, cy, this.L(190), 0, 7); g.fill();
-    g.globalAlpha = 1;
-  }
-
-  // folk frame around the whole stage
-  paintFrame() {
-    const g = this.g;
-    const x0 = this.ox + this.L(8), y0 = this.oy + this.L(8);
-    const x1 = this.ox + LAYOUT.stage.w * this.scale - this.L(8);
-    const y1 = this.oy + LAYOUT.stage.h * this.scale - this.L(8);
-    g.strokeStyle = C.brassDark;
-    g.lineWidth = this.L(4);
-    g.beginPath();
-    this.round(x0, y0, x1 - x0, y1 - y0, this.L(26));
-    g.stroke();
-  }
-
-  round(x, y, w, h, r) {
-    const g = this.g;
-    r = Math.min(r, w / 2, h / 2);
-    g.beginPath();
-    g.moveTo(x + r, y);
-    g.arcTo(x + w, y, x + w, y + h, r);
-    g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r);
-    g.arcTo(x, y, x + w, y, r);
-    g.closePath();
-  }
-
-  // for the DOM scan box
+  // DOM scan box -> CSS rect
   projectBlobBounds() {
     const b = this.sim.blobBounds();
     if (!b) return { x: -9999, y: -9999, w: 0, h: 0 };
-    const [x0, y0] = this.S(b.x0, b.y0);
-    const [x1, y1] = this.S(b.x1, b.y1);
+    const [x0, y0] = this.P(b.x0, b.y0);
+    const [x1, y1] = this.P(b.x1, b.y1);
     return { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
   }
 }

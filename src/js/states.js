@@ -1,15 +1,16 @@
-// ZINN-ORAKEL 2000 — der Ablauf, on rails.
-// title -> tray -> ritual(auto) -> oracle -> fortune -> (again|next)
+// ZINN-ORAKEL 2000 — der Ablauf, bobo-kawaii edition.
+// title (scene + button) -> ritual(auto) -> oracle -> fortune -> (again|ledger)
 
 import { audio } from './audio.js';
 import { predict, ORACLE_META } from './oracle.js';
 import { BY_CLS } from './fortunes.js';
 
 const NARRATION = {
-  'melt-begin': 'The candle goes to work — halte durch…',
-  'melted': 'Molten! Das Zinn wird flüssig…',
-  'pour-begin': 'The spoon tips on its own — watch the water!',
-  'cool-begin': 'The tin takes its shape. The oracle stirs…',
+  'melt-begin': 'The little flame goes to work…',
+  flip: 'The spoon takes a breath — and flips!',
+  drop: 'Falling! Watch it go…',
+  plop: 'Plop! The tin takes its shape…',
+  'freeze-begin': 'Cooling. The oracle leans in…',
 };
 
 export class Game {
@@ -18,10 +19,6 @@ export class Game {
     this.world = world;
     this.ui = ui;
     this.state = 'title';
-    this.guest = 'Gast';
-    this.figure = 'kugel';
-    this._splashCount = 0;
-    this._pingCount = 0;
     this._scanActive = false;
 
     sim.onEvent = (type, data) => this._simEvent(type, data);
@@ -30,19 +27,22 @@ export class Game {
 
   _wireUI() {
     const ui = this.ui;
-    ui.on('start', () => { this._plate(); this.setState('tray'); });
-    ui.on('ledger', () => { this._plate(); ui.openBook('ledger'); });
-    ui.on('tradition', () => { this._plate(); ui.openBook('tradition'); });
-    ui.on('deutungsbuch', () => { this._plate(); ui.openBook('deutungsbuch'); });
-    ui.on('close-book', () => { this._plate(); ui.show(this.state === 'title' ? 'scr-title' : this._screenFor(this.state)); });
+    ui.on('start', () => { this._plate(); this._beginRitual(); });
+    ui.on('ledger', () => { this._plate(); ui.openBook('ledger'); this.bookFrom = this.state; });
+    ui.on('tradition', () => { this._plate(); ui.openBook('tradition'); this.bookFrom = this.state; });
+    ui.on('deutungsbuch', () => { this._plate(); ui.openBook('deutungsbuch'); this.bookFrom = this.state; });
+    ui.on('close-book', () => {
+      this._plate();
+      ui.show(this._screenFor(this.bookFrom || this.state));
+      if ((this.bookFrom || this.state) === 'ritual') ui.hudVisible(true);
+    });
     ui.on('reset-ledger', () => { this._plate(); ui.writeLedger([]); ui.openBook('ledger'); });
-    ui.on('again', () => { this._plate(); this._startRitual(); });
-    ui.on('next', () => { this._plate(); this.setState('tray'); });
+    ui.on('again', () => { this._plate(); this._beginRitual(); });
     ui.on('mute', (m) => audio.setMuted(m));
   }
 
   _screenFor(s) {
-    return { title: 'scr-title', tray: 'scr-tray', ritual: 'scr-hud', oracle: 'scr-oracle', fortune: 'scr-fortune' }[s] || 'scr-title';
+    return { title: 'scr-title', ritual: 'scr-hud', oracle: 'scr-oracle', fortune: 'scr-fortune' }[s] || 'scr-title';
   }
 
   _plate() { audio.plate(); }
@@ -52,27 +52,14 @@ export class Game {
     this.state = s;
     this.ui.show(this._screenFor(s));
     this.ui.hudVisible(s === 'ritual');
-    if (s === 'tray') {
+    if (s === 'title') {
       this.world.setCandleDim(1);
       this.world.setOracleGlow(0);
-      this.sim.reset(this.figure);
       this.sim.phase = 'idle';
-      this.ui.buildTray((g) => this.pickFigure(g));
-      document.getElementById('guest-name').value = '';
     }
   }
 
-  pickFigure(g) {
-    this.figure = g;
-    this.guest = (document.getElementById('guest-name').value || 'Gast').trim();
-    this._plate();
-    this.vib(18);
-    this._startRitual();
-  }
-
-  _startRitual() {
-    this._splashCount = 0;
-    this._pingCount = 0;
+  _beginRitual() {
     this.world.setCandleDim(1);
     this.world.setOracleGlow(0);
     audio.duckMusic(0.4);
@@ -80,33 +67,24 @@ export class Game {
     this.sim.begin();
   }
 
-  _simEvent(type, data) {
+  _simEvent(type) {
     if (NARRATION[type]) this.ui.setHint(NARRATION[type]);
     switch (type) {
-      case 'melt-begin': this.vib(10); break;
-      case 'melted':
-        audio.meltBurst();
-        this.vib([30, 40, 60]);
+      case 'melt-begin':
+        this.vib(10);
         break;
-      case 'pour-begin':
-        audio.pour(4.6);
-        this.vib([20, 30, 20]);
+      case 'drop':
+        this.vib(14);
         break;
-      case 'splash': {
-        const i = data.i ?? 0;
-        const x = data.x ?? this.sim.p[i * 2];
-        const y = data.y ?? this.sim.p[i * 2 + 1];
-        this.world.onSplash(x, y);
-        if (this._splashCount < 30) { this._splashCount++; audio.splash(); }
+      case 'plop':
+        this.world.onPlop(this.sim.blob.x, this.sim.blob.y);
+        audio.splash();
+        this.vib([16, 30, 24]);
         break;
-      }
-      case 'freeze': {
-        this.world.onFreeze(data.i);
-        this._pingCount++;
-        if (this._pingCount % 3 === 1) audio.ping(this._pingCount, this.sim.n);
-        if (this._pingCount % 20 === 0) this.vib(8);
+      case 'freeze-begin':
+        audio.ping(1, 12);
+        setTimeout(() => audio.ping(4, 12), 260);
         break;
-      }
       case 'done':
         this._startOracle();
         break;
@@ -179,7 +157,8 @@ export class Game {
     const p = result.probs[result.sampled];
     this.ui.showFortune(f, { p });
     this.ui.addLedger({
-      name: this.guest, cls: result.sampled,
+      name: `Guest ${this.sim.round}`,
+      cls: result.sampled,
       time: new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }),
     });
     this.state = 'fortune';
@@ -192,19 +171,19 @@ export class Game {
     if (this._scanActive) {
       const k = Math.min(1, (performance.now() - this._oracleT0) / 3200);
       this.world.setOracleGlow(k);
-      this.world.setCandleDim(1 - k * 0.6);
+      this.world.setCandleDim(1 - k * 0.5);
       const rect = this.world.projectBlobBounds();
       const cands = this._oracleData.topk.slice(0, 3).map((x) => x.cls.toUpperCase());
       this.ui.scanBox(rect, cands[Math.floor(performance.now() / 260) % cands.length]);
     } else {
       this.ui.scanBox({ x: -9999, y: -9999, w: 0, h: 0 }, '');
     }
-    // melting crackle follows the temperature
+    // gentle crackle while melting
     if (this.sim.phase === 'melting') {
-      this._crackleAcc = (this._crackleAcc || 0) + dt * (1 + (this.sim.maxTemp() / 232) * 11);
+      this._crackleAcc = (this._crackleAcc || 0) + dt * (0.8 + this.sim.temp * 8);
       if (this._crackleAcc > 1) { this._crackleAcc = 0; audio.crackle(); }
-      audio.wobble(this.sim.maxTemp() / 232);
-    } else if (this.sim.phase !== 'molten') {
+      audio.wobble(this.sim.temp * 0.7);
+    } else {
       audio.wobble(0);
     }
   }
