@@ -5,3 +5,19 @@
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# node / build
+node_modules/
+dist/
+data/
+.DS_Store
+*.log
+
+# android build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/key.properties
+*.keystore
+
