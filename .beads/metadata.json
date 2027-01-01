@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "zinn_orakel",
+  "project_id": "c656db7b-554d-4c53-ae55-5555d542a26a"
+}
