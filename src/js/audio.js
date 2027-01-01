@@ -25,7 +25,7 @@ class AudioEngine {
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.9;
     this.master.connect(this.ctx.destination);
-    this.music = this.ctx.createGain(); this.music.gain.value = 0.34; this.music.connect(this.master);
+    this.music = this.ctx.createGain(); this.music.gain.value = 0.4; this.music.connect(this.master);
     this.sfx = this.ctx.createGain();   this.sfx.gain.value = 0.8;    this.sfx.connect(this.master);
     this._noiseBuf = this._makeNoise(2.0);
     this._pluckBufs = {};
@@ -117,7 +117,7 @@ class AudioEngine {
     if (this._waltzTimer) return;
     this._nextBeat = this.ctx.currentTime + 0.1;
     this._bar = 0;
-    const beat = 60 / 76; // ~0.79s per beat
+    const beat = 60 / 88; // bouncier party tempo
     const tick = () => {
       if (!this.ctx) return;
       while (this._nextBeat < this.ctx.currentTime + 0.25) {

@@ -31,6 +31,7 @@ export const FORTUNES = [
   {
     cls: 'cat', name: 'Die Katze', article: 'f',
     meaning: 'Eigensinn und Selbstvertrauen',
+    meaning_en: 'Obstinacy & self-belief',
     de: 'Die Katze! Das Jahr gehört den Eigenwilligen. Du gehst deine Richtung, schnurrst über Zweifel hinweg, und am Ende sitzt du oben — auf dem Fensterbrett der Welt.',
     en: 'The cat! This year belongs to the headstrong. You take your own path, purr past doubt, and end up on top — on the windowsill of the world.',
     murmel: 'Neun Leben, ein Plan.',
@@ -38,6 +39,7 @@ export const FORTUNES = [
   {
     cls: 'clock', name: 'Die Uhr', article: 'f',
     meaning: 'Zeit und Wendepunkt',
+    meaning_en: 'Time & turning points',
     de: 'Die Uhr! Die Zeit arbeitet dieses Mal für dich. Ein Moment kommt, den du erkennen wirst, wenn er klingelt — und dann: keine Angst, einfach durch die Tür.',
     en: 'The clock! Time is working for you this year. A moment will come that rings when it arrives — and then: no fear, straight through the door.',
     murmel: 'Tickt noch. Guter Zustand für eine Uhr.',
@@ -45,6 +47,7 @@ export const FORTUNES = [
   {
     cls: 'crown', name: 'Die Krone', article: 'f',
     meaning: 'Anerkennung und Erfolg',
+    meaning_en: 'Recognition & success',
     de: 'Die Krone! Das Jahr kürt dich. Was du anpackst, gerät in gute Hände — und die anderen Hände applaudieren. Trag sie leicht: Sie gehört dir.',
     en: 'The crown! The year elects you. Whatever you take on lands in good hands — and the other hands applaud. Wear it lightly: it\u2019s yours.',
     murmel: 'Elf Prozent Krone, hundert Prozent Haltung.',
@@ -52,6 +55,7 @@ export const FORTUNES = [
   {
     cls: 'fish', name: 'Der Fisch', article: 'm',
     meaning: 'Geldsegen und Glück',
+    meaning_en: 'Fortune & money',
     de: 'Der Fisch! Etwas Gutes schwimmt dir zu — Geld, Mut oder eine gute Nachricht. Steck die Angel nicht zu tief: Dies Jahr beißt auch der dicke Fisch an.',
     en: 'The fish! Something good is swimming your way — money, courage, or good news. Don\u2019t cast too deep: this year even the fat fish bites.',
     murmel: 'Schwimmt. Also praktisch fliegend.',
@@ -59,6 +63,7 @@ export const FORTUNES = [
   {
     cls: 'key', name: 'Der Schlüssel', article: 'm',
     meaning: 'Chancen und Lösungen',
+    meaning_en: 'Chances & solutions',
     de: 'Der Schlüssel! Eine Tür, die zugeblieben wirkte, springt auf. Das Jahr hat die passenden Schlösser für alle deine absichtlich verschlossenen Türen — und zwar in der richtigen Reihenfolge.',
     en: 'The key! A door that seemed stuck shut springs open. The year has the right locks for every door you meant to keep shut — and in the right order, too.',
     murmel: 'Drei Zähne im Bart des Schlosses.',
@@ -66,6 +71,7 @@ export const FORTUNES = [
   {
     cls: 'moon', name: 'Der Mond', article: 'm',
     meaning: 'Träume und Geheimnisse',
+    meaning_en: 'Dreams & secrets',
     de: 'Der Mond! Nicht alles zeigt sich bei Tag. Etwas in dir reift im Verborgenen, und wenn es aufsteigt, willst du es nicht mehr stoppen. Schlaf gut — das Jahr arbeitet nachts für dich.',
     en: 'The moon! Not everything shows itself at noon. Something in you ripens in the dark, and when it rises you won\u2019t want to stop it. Sleep well — the year works nights for you.',
     murmel: 'Nicht aus Käse. Fast sicher.',
@@ -73,6 +79,7 @@ export const FORTUNES = [
   {
     cls: 'mushroom', name: 'Der Pilz', article: 'm',
     meaning: 'Glück im Wachsen',
+    meaning_en: 'Lucky growth',
     de: 'Der Pilz! Was klein anfängt, kann schnell stehen. Wachse ruhig ein bisschen über dich hinaus dies Jahr — nur auf die Giftpilze unterwegs verzichtest du besser.',
     en: 'The mushroom! What starts small can stand tall fast. Feel free to outgrow yourself a little this year — just skip the poisonous ones along the way.',
     murmel: 'Ein Pilz. Bedeutet: Waldgefühle.',
@@ -80,6 +87,7 @@ export const FORTUNES = [
   {
     cls: 'pig', name: 'Das Schwein', article: 'n',
     meaning: 'Glück pur — das Glücksschwein',
+    meaning_en: 'Pure luck — the lucky pig',
     de: 'Das Schwein! Du hast es: das Glücksschwein des Jahres. Es bringt Wohlstand, Wurstwaren und die Fähigkeit, durch winzige Ritzen zu passen, wenn es darauf ankommt. Möge die Sau durchgehen!',
     en: 'The pig! You\u2019ve got it: the year\u2019s lucky pig. It brings prosperity, sausage, and the ability to fit through the tiniest gaps when it matters. Let the good times stampede!',
     murmel: 'Das Schwein ist sicher. Das Schwein ist immer sicher.',
@@ -87,6 +95,7 @@ export const FORTUNES = [
   {
     cls: 'sailboat', name: 'Das Schiff', article: 'n',
     meaning: 'Reise und Aufbruch',
+    meaning_en: 'Journey & departure',
     de: 'Das Schiff! Das Jahr steht unter Segeln. Ein Wind kommt auf, der dich nimmt — pack das Nötigste, lass den Rest am Ufer, und stech in See. Land in Sicht heißt nur: neues Land.',
     en: 'The ship! The year is under sail. A wind is rising that will carry you — pack the essentials, leave the rest on the shore, and set out. Land ahoy just means: new land.',
     murmel: 'Sieben Prozent Rückenwind. Reicht.',
@@ -94,6 +103,7 @@ export const FORTUNES = [
   {
     cls: 'star', name: 'Der Stern', article: 'm',
     meaning: 'Hoffnung und Strahlkraft',
+    meaning_en: 'Hope & radiance',
     de: 'Der Stern! Ein Wunsch von dir bekommt Leuchtkraft. Und wenn er aufgeht, siehst du: Die Nacht war nie gegen dich — sie war nur Kulisse.',
     en: 'The star! One of your wishes gets luminosity. And when it rises you\u2019ll see: the night was never against you — it was just scenery.',
     murmel: 'Vier Zacken mehr als ein Dreieck.',
@@ -101,6 +111,7 @@ export const FORTUNES = [
   {
     cls: 'swan', name: 'Der Schwan', article: 'm',
     meaning: 'Treue und Anmut',
+    meaning_en: 'Fidelity & grace',
     de: 'Der Schwan! Was treu ist, bleibt treu. Dieses Jahr gleitest du durchs Wasser, als wäre es Seide — ruhig oben, kräftig unten, und wer dich sieht, vergisst dich nicht so schnell.',
     en: 'The swan! What is true stays true. This year you glide through the water as if it were silk — calm above, strong below, and whoever sees you won\u2019t forget you in a hurry.',
     murmel: 'Ruhig oben, wild unten. Klassischer Schwan.',
@@ -108,6 +119,7 @@ export const FORTUNES = [
   {
     cls: 'tree', name: 'Der Baum', article: 'm',
     meaning: 'Wachstum und Wurzeln',
+    meaning_en: 'Growth & roots',
     de: 'Der Baum! Deine Wurzeln tragen, deine Krone will wachsen. Was du dies Jahr pflanzt, spendet Schatten, bevor du ihn nötig hast — aber der Stamm bleibt du.',
     en: 'The tree! Your roots hold, your crown wants room. What you plant this year gives shade before you need it — but the trunk stays you.',
     murmel: 'Blätter: 100 Prozent. Schätzung des Orakels.',
@@ -126,5 +138,5 @@ export const TRAY_FIGURES = [
 
 export function glyphSvg(key, extra = '') {
   const d = GLYPHS[key] || GLYPHS.kugel;
-  return `<svg viewBox="0 0 100 100" ${extra} fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  return `<svg viewBox="0 0 100 100" ${extra} fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 }

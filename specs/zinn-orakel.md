@@ -47,19 +47,16 @@ GitHub repo `christopherwoodall/zinn-orakel`, beads ledger in-repo.
 - ACCEPTANCE: `npm run build` produces dist/ ; `npx cap sync android`
   succeeds; `bd list` shows the campaign beads; `git push` succeeds.
 
-### MELT-PHYSICS
-Canvas 2D particle simulation of the tin, 4 phases: SOLID (hold to heat,
-temperature gauge to 232 °C), MOLTEN (particle blob, goopy wobble), POUR
-(drag/tilt to pour into the Wasserbecken, splash), COOL (particles freeze
-into a random amorphous solid, color animates molten-orange → tin-silver,
-crackle).
-- Tasks: particle system with temperature state; heat-on-hold; pour on
-  drag; water splash + settle; solidify with per-particle freeze order;
-  extract the frozen shape as a 28×28 silhouette for the oracle.
-- ACCEPTANCE: in a real browser, one full round (hold→melt→pour→cool)
-  completes without console errors; the frozen blob yields a non-empty
-  28×28 raster with >5% ink pixels; repeated rounds produce visibly
-  different shapes.
+### MELT-PHYSICS (revised by operator pivot)
+The tin ritual as an **on-rails sequence** (no free interaction): the
+guest picks a figure, then *watches* — the figure melts over ~4s
+(eased 22→232°C), the spoon tips on its own, the molten particles pour
+ballistically into the basin, the blob settles, cools and freezes.
+Implementation: 170-particle sim (src/js/sim.js), wave grid ripples,
+rasterized 28×28 silhouette for the oracle.
+- ACCEPTANCE: full round completes automatically in a browser without
+  errors; silhouette ink > 5%; repeated rounds produce visibly
+  different blobs. (Verified: melt→done in ~20s, zero console errors.)
 
 ### ORACLE-MODEL
 Tiny real model trained offline on Quick, Draw! bitmaps (12 classes:
@@ -88,21 +85,18 @@ oracle mutter-line) → "Nächster Gast" pass-the-phone reset.
   flow works end-to-end in a browser from a cooled blob; a second round
   yields a different fortune (top-k sampling varies).
 
-### ART-SCENE
-The world described in specs/design.md §0–3: a real **Three.js WebGL 3D
-world** — candle-lit table from a guest's seat, heightfield molten-tin
-mesh (metalness/emissive driven by particle temperature), displaced
-reflective water plane, candle geometry + flame + ember Points +
-flickering PointLight, lathed brass spoon + copper basin, woodcut
-ornament borders, brass-plate buttons, Fraktur + Garamond bundled
-fonts, title screen with molten letter pour-in and cyan glitch
-foreshadow. DOM only for styled text UI; no scrolling outside book
-pages.
-- ACCEPTANCE: browser screenshot review shows the ritual scene reading
-  as a *3D game world* (candle, table, spoon, basin, molten tin all
-  visible and lit); fonts render offline; 3D renders at full frame rate
-  on a mid-range phone browser (WebGL1/2 compatible usage); 2D
-  fallback path exists.
+### ART-SCENE (revised by operator pivot: block folk pop, 2D)
+A single hand-painted **2D canvas world in block folk pop art** style —
+flat saturated fills, thick dark outlines, chunky toy shapes, bold folk
+ornaments (diamond rows), warm parchment-wood backdrop (Sachplakat
+energy). Three.js/PBR was removed (operator: "way more complicated than
+I planned"); the whole render layer is src/js/world.js (~350 lines,
+zero deps). Mobile-first: one 450×800 portrait stage, scaled to any
+screen; UI in Fredoka with Fraktur display + Garamond prophecy lines.
+- ACCEPTANCE: browser screenshot review reads as a bright chunky
+  folk-pop game (title + molten scene scored 7/10 in review, all
+  elements visible and lit); bundle < 150 KB gzipped JS; no WebGL
+  dependency.
 
 ### INFO-SCREENS
 DIE TRADITION (about: Bleigießen history, the concept, honest
