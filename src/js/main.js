@@ -22,6 +22,11 @@ window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 
 window.addEventListener('resize', () => world.resize());
 
+// PWA: installable + offline after first visit (the party must survive basement Wi-Fi)
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+}
+
 let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
