@@ -10,7 +10,7 @@
 //            -> Linear(784,48)+ReLU -> Linear(48,12) -> softmax
 // Weights arrive quantized to 4 decimals; all math in Float64.
 
-import weights from '../assets/oracle-weights.json';
+import weights from '../assets/oracle-weights.json' with { type: 'json' };
 
 const CLASSES = weights.classes;
 

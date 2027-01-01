@@ -49,9 +49,9 @@ def load_split():
         a = np.asarray(arr[:n], dtype=np.uint8)
         xs_tr.append(a[:N_TRAIN]); ys_tr.append(np.full(N_TRAIN, yi, np.int64))
         xs_va.append(a[N_TRAIN:n]); ys_va.append(np.full(n - N_TRAIN, yi, np.int64))
-    Xtr = torch.from_numpy(np.concatenate(xs_tr)).float().div_(255.).unsqueeze(1)
+    Xtr = torch.from_numpy(np.concatenate(xs_tr)).float().div_(255.).reshape(-1, 1, 28, 28).contiguous()
     ytr = torch.from_numpy(np.concatenate(ys_tr))
-    Xva = torch.from_numpy(np.concatenate(xs_va)).float().div_(255.).unsqueeze(1)
+    Xva = torch.from_numpy(np.concatenate(xs_va)).float().div_(255.).reshape(-1, 1, 28, 28).contiguous()
     yva = torch.from_numpy(np.concatenate(ys_va))
     return Xtr, ytr, Xva, yva
 
@@ -126,9 +126,13 @@ def main():
         sys.exit(2)
 
     # ---- quantize weights to 4 decimals, rebuild, compute fixture with SAME quantized weights ----
-    q = lambda t: [[[[round(float(v), 4) for v in row] for row in km] for km in t] if t.dim() == 4 else
-                   ([[round(float(v), 4) for v in row] for row in t] if t.dim() == 2 else
-                    [round(float(v), 4) for v in t.flatten()])]
+    def q(t):
+        t = t.detach().cpu()
+        def rec(x):
+            if x.dim() == 0:
+                return round(float(x), 4)
+            return [rec(i) for i in x]
+        return rec(t)
     weights = {
         'classes': CLASSES,
         'conv1_w': q(model.conv1.weight.detach().cpu()), 'conv1_b': q(model.conv1.bias.detach().cpu()),

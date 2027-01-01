@@ -8,7 +8,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "gen:preview": "node tools/gen_preview.mjs"
+    "gen:preview": "node tools/gen_preview.mjs",
+    "test:oracle": "node tools/test_oracle_parity.mjs",
+    "train": "python3 tools/train_oracle.py"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",
@@ -18,8 +20,7 @@
   "dependencies": {
     "@capacitor/android": "^7.4.0",
     "@capacitor/cli": "^7.4.0",
-    "@capacitor/core": "^7.4.0",
-    "three": "0.188.0"
+    "@capacitor/core": "^7.4.0"
   },
   "overrides": {
     "minimatch": "^11.0.3"

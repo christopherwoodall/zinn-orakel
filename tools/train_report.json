@@ -1,0 +1,32 @@
+{
+  "val_acc_percent": 85.09,
+  "baseline_percent": 8.33,
+  "per_class_percent": [
+    69.92,
+    93.08,
+    91.33,
+    82.92,
+    85.25,
+    80.17,
+    91.42,
+    69.83,
+    97.0,
+    91.67,
+    84.17,
+    84.33
+  ],
+  "epochs": 6,
+  "n_train": 96000,
+  "n_val": 14400,
+  "device": "mps",
+  "weights_kb": 288.4,
+  "blob_top1_mean": 63.1,
+  "blob_entropy_mean": 1.031,
+  "blob_pred_spread": {
+    "moon": 111,
+    "pig": 73,
+    "clock": 10,
+    "swan": 4,
+    "tree": 2
+  }
+}
