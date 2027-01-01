@@ -3,19 +3,23 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "ZINN-ORAKEL 2000 — a German tin-pouring (Zinngießen) party game with a glitchy neural oracle",
+  "description": "ZINN-ORAKEL 2000 \u2014 a German tin-pouring (Zinngie\u00dfen) party game with a glitchy neural oracle",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "gen:preview": "node tools/gen_preview.mjs"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "opentype.js": "2.0.2",
     "vite": "^6.3.5"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.0",
     "@capacitor/cli": "^7.4.0",
-    "@capacitor/core": "^7.4.0"
+    "@capacitor/core": "^7.4.0",
+    "three": "0.188.0"
   },
   "overrides": {
     "minimatch": "^11.0.3"

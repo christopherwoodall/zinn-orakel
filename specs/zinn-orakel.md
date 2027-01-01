@@ -63,8 +63,10 @@ crackle).
 
 ### ORACLE-MODEL
 Tiny real model trained offline on Quick, Draw! bitmaps (12 classes:
-anchor, pig, heart, crown, key, tree, fish, star, moon, mushroom, cat,
-clock), exported to JSON weights, executed by a hand-rolled pure-JS
+cat, clock, crown, fish, key, moon, mushroom, pig, sailboat, star,
+swan, tree (classic Zinngießen figures — note: the Quick, Draw! dataset
+has no "anchor" or "heart" category, so the oracle predicts Das Schiff
+and Der Schwan instead; Herz/Anker remain as tray figures),
 inference runtime in the app. No tfjs, no network.
 - Tasks: download 12 `numpy_bitmap/*.npy`; train small CNN (CPU is fine);
   export weights to `src/assets/oracle-weights.json`; write
@@ -87,17 +89,32 @@ oracle mutter-line) → "Nächster Gast" pass-the-phone reset.
   yields a different fortune (top-k sampling varies).
 
 ### ART-SCENE
-The world described in specs/design.md §1–2: candle-lit table as one
-continuous Canvas 2D scene — procedural wood, animated candle flame +
-flicker lighting, vignette, film grain, brass-plate buttons drawn into
-the scene, Fraktur + Garamond bundled fonts, title screen with molten
-letter pour-in and cyan glitch foreshadow. Zero DOM forms/chrome except
-the one styled name field; no scrolling.
-- ACCEPTANCE: browser screenshot review shows the title and ritual
-  scene reading as a *game world* (candle, table, spoon, basin all
-  visible and lit) — not a web page; fonts render as UnifrakturCook +
-  EB Garamond offline (no network); no scrollbars; grain + vignette
-  active.
+The world described in specs/design.md §0–3: a real **Three.js WebGL 3D
+world** — candle-lit table from a guest's seat, heightfield molten-tin
+mesh (metalness/emissive driven by particle temperature), displaced
+reflective water plane, candle geometry + flame + ember Points +
+flickering PointLight, lathed brass spoon + copper basin, woodcut
+ornament borders, brass-plate buttons, Fraktur + Garamond bundled
+fonts, title screen with molten letter pour-in and cyan glitch
+foreshadow. DOM only for styled text UI; no scrolling outside book
+pages.
+- ACCEPTANCE: browser screenshot review shows the ritual scene reading
+  as a *3D game world* (candle, table, spoon, basin, molten tin all
+  visible and lit); fonts render offline; 3D renders at full frame rate
+  on a mid-range phone browser (WebGL1/2 compatible usage); 2D
+  fallback path exists.
+
+### INFO-SCREENS
+DIE TRADITION (about: Bleigießen history, the concept, honest
+explanation of how the tiny on-device network works, real weights
+size + class list) and DAS DEUTUNGSBUCH (gallery of all 12 classes
+with glyph, Fraktur name, traditional meaning, DE+EN fortune), both as
+parchment book pages with woodcut ornament border, reachable from
+title plates.
+- ACCEPTANCE: both screens render complete content in browser; the
+  about page states the true parameter count/size from the trained
+  weights artifact; the gallery covers all 12 classes from
+  oracle-weights.json class order.
 
 ### GAME-LOOP
 The full state machine (design.md §2): TITEL → FIGUR WÄHLEN → SCHMELZEN
@@ -118,16 +135,18 @@ user gesture, mute toggle persists.
   gesture without errors; each phase cue triggers once per round in a
   browser test; mute mutes.
 
-### ANDROID-APK
-Locally built, signed, installable release APK; nothing left uncommitted
-except secrets (keystore is generated, gitignored, backed up to
-`.local-backup/` outside the repo).
-- Tasks: install Android SDK cmdline-tools + platform + build-tools;
-  `./gradlew assembleRelease` with a generated keystore; verify APK with
-  `apksigner verify` and inspect contents (weights + fonts bundled).
-- ACCEPTANCE: `app-release.apk` builds with exit 0; `apksigner verify`
-  passes; `aapt dump` shows no network-dependent permissions beyond
-  none/INTERNET-free; artifact path reported to operator for device test.
+### PAGES-PWA
+Deploy as a GitHub Pages site + installable offline PWA (supersedes
+ANDROID-APK after operator pivot): vite `base: '/zinn-orakel/'`,
+web manifest (dark, portrait, standalone), service worker caching the
+full asset set (app shell + weights + fonts) so the game runs offline
+after first visit, deploy `dist/` to the `gh-pages` branch, verify the
+live URL serves a working build.
+- ACCEPTANCE: `https://christopherwoodall.github.io/zinn-orakel/`
+  loads the game (HTTP 200, no console errors); service worker
+  registers and caches; second load works with network blocked
+  (verified in a browser with offline emulation); repo made public
+  (Pages requirement on free plan) only after a sensitive-data scrub.
 
 ## Non-goals (and why)
 - **No camera / real photo capture** — the tin is simulated; camera adds
@@ -138,6 +157,5 @@ except secrets (keystore is generated, gitignored, backed up to
   not on the critical path.
 - **No on-device training** — the oracle is a party trick, weights are
   frozen at build time.
-- **No App Store / Play release** — distributed as a GitHub release APK;
-  F-Droid/Play is future work.
-- **No iOS** — operator asked for APK only.
+- **No native packaging** — operator pivoted to a GitHub Pages PWA;
+  Capacitor/APK is future work if ever wanted.

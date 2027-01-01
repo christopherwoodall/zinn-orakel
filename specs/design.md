@@ -6,12 +6,39 @@
 > a glitchy little neural oracle in the Wahrsagerin's chair.
 
 This is a **scene, not an app**. The phone IS the candle-lit table.
-No scrolling, no forms, no DOM chrome — one continuous painted world
-that reacts to every touch. Think *Inscryption*'s ritual warmth,
-*Pentiment*'s Fraktur woodcut dignity, *Obra Dinn*'s darkness with a
-single light source, and *World of Goo*'s slightly-softer-than-reality
-blob physics — with the oracle theater of a fortune-teller machine that
-runs on a brain smaller than a candle stub.
+No scrolling, no forms — one continuous painted world that reacts to
+every touch. Think *Inscryption*'s ritual warmth, *Pentiment*'s Fraktur
+woodcut dignity, and *World of Goo*'s slightly-softer-than-reality blob
+physics — with the oracle theater of a fortune-teller machine that runs
+on a brain smaller than a candle stub.
+
+## 0. Rendering: go ham, but honest
+
+The world is **real 3D via Three.js (WebGL)**, seen from a guest's seat:
+a perspective camera looking down at the Tisch at ~35°. Everything
+interactive stays in a 2D particle simulation, but it is *rendered*
+with full dimensionality:
+
+- **The tin is a heightfield mesh.** Particles splat density into a
+  256×256 grid; the grid displaces a plane with `MeshStandardMaterial`
+  (metalness 1). Molten = emissive orange + low roughness; cooling =
+  emissive fades out, roughness rises, a specular glint sweeps across
+  as it turns silver. This is the money surface: it looks like you
+  could touch it.
+- **The water is a displaced reflective plane** — the 32×16 wave sim
+  moves its vertices, `RoomEnvironment` reflections carry the candle.
+- **The candle is geometry**: wax cylinder with drip detail, flame as an
+  additive flickering billboard, ember motes as additive `THREE.Points`
+  drifting upward, and a flickering warm `PointLight` that is the
+  scene's only true light.
+- **Spoon** = lathed brass bowl + handle; **basin** = hammered copper
+  lathe ring. Both standard materials, env-lit.
+- Grain/vignette/scanlines stay as cheap CSS overlay passes on top of
+  the WebGL canvas; DOM exists *only* for text UI (Fraktur headings,
+  brass plates, cards) styled as part of the woodcut world.
+
+Fallback: if WebGL is unavailable, a 2D canvas renderer paints the same
+sim (party insurance; also what the dev preview uses headlessly).
 
 ---
 
@@ -168,7 +195,45 @@ party guests are identified by first name or insult).
 
 ---
 
-## 3. Game feel (non-negotiables)
+## 2.9 DIE TRADITION & DAS DEUTUNGSBUCH (info screens)
+
+Two deep screens, reached from brass plates on the title, both styled
+as pages of the same book (parchment, woodcut ornament border):
+
+- **DIE TRADITION** — the about page. Short history of Bleigießen
+  (Roman antimony-lead divination → Silvester folk ritual → lead
+  banned, Zinn takes over), what the game is, credits, and — crucially
+  — **how the oracle works, honestly**: a tiny neural network (12
+  classes, ~40k parameters) trained on human doodles, running entirely
+  on the phone, confidently hallucinating over your tin blob. "Das
+  Netzwerk ist klein, aber es träumt groß." Include the actual current
+  weights size + class list.
+- **DAS DEUTUNGSBUCH** — the class gallery. All 12 figures, each with
+  its hand-cut glyph, Fraktur name, traditional meaning, the full DE
+  fortune + EN translation. Scrolling IS allowed inside this book page
+  (it's a book, not the table).
+
+## 3. German iconography (the texture of the thing)
+
+The German-ness must be *material*, not a costume:
+
+- **Woodcut ornament borders** on every book page / card: a repeating
+  border of Eichenlaub (oak leaves) and Raute (Bavarian lozenge)
+  carved from a single canvas-drawn tile — dark parchment cut-lines,
+  not stock clip-art.
+- Fraktur for every display word; small-caps Garamond for structure;
+  the oracle terminal alone is monospace because *it* isn't German,
+  it's a machine.
+- Color tokens stay candlelit — no blue-white "German flag" clichés;
+  the Germany here is Gasthaus-dark, brass, wax, wood.
+- Little touches: the thermometer is engraved "ZINN · SCHMELZPUNKT
+  232°C", the basin rim shows hammer marks, the fortune card carries a
+  wax seal, the ledger's footer tally speaks in party German ("Das
+  Schwein liegt vorn, klassisch.").
+- Umlauts everywhere, unapologetically: Gießen, Deutung, Wahrsagerin,
+  Nachbarin — the UI is German-first with quiet English subtitles.
+
+## 4. Game feel (non-negotiables)
 
 - **Every touch does three things**: something moves, something sounds,
   something glows. No silent, static taps.
@@ -183,7 +248,7 @@ party guests are identified by first name or insult).
 - The frame loop degrades gracefully: if frame delta > 40 ms twice,
   halve particle count, never stutter through the pour.
 
-## 4. Audio (all synthesized, WebAudio)
+## 5. Audio (all synthesized, WebAudio)
 
 - **Der Dreivierteltakt**: quiet 3/4 Ländler loop — oom (tuba-ish sine,
   root on beat 1) · pah-pah (soft triangle chords, beats 2–3), melody
@@ -197,16 +262,16 @@ party guests are identified by first name or insult).
 - One master gain, mute toggle as a little bell icon, persisted to
   localStorage. Nothing plays before the first gesture.
 
-## 5. What the oracle actually is
+## 6. What the oracle actually is
 
-A ~120 KB CNN trained on 12 Quick-Draw classes, hand-carried into the
-APK as JSON weights, executed by a 100-line pure-JS forward pass. Fed a
+A ~120 KB CNN trained on 12 Quick-Draw classes, bundled into the
+site as JSON weights, executed by a 100-line pure-JS forward pass. Fed a
 poured tin blob, it is *confidently, gloriously wrong* — and that is the
 game: the oracle is a real machine dreaming over candlelight. Top-k
 sampling with a temperature parameter guarantees two guests never hear
 the same fortune twice when the model hedges.
 
-## 6. Anti-vision (what we refuse)
+## 7. Anti-vision (what we refuse)
 
 No menu bars, no cards-in-a-grid, no shadows-of-bootstrap, no emoji,
 no stock-icon buttons, no white backgrounds, no scrolling, no "Settings"
