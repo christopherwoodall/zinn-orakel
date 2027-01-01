@@ -1,0 +1,16 @@
+{
+  "name": "ZINN-ORAKEL 2000 — The Tin-Pouring Oracle",
+  "short_name": "Zinn-Orakel",
+  "description": "Melt the tin. Pour the water. Read your fate. A German Zinngießen party game with a glitchy neural oracle — fully offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#d8a868",
+  "theme_color": "#d8a868",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
